@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finzo — Tax Record Entry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ══ TOKENS ══ */
+:root {
+  --bg:       #04080f;
+  --surface:  #080f1e;
+  --card:     #0b1526;
+  --border:   rgba(255,255,255,0.07);
+  --ba:       rgba(56,189,248,0.4);
+  --text:     #ddeeff;
+  --muted:    #3d6a8a;
+  --accent:   #38bdf8;
+  --a2:       #0ea5e9;
+  --ok:       #34d399;
+  --err:      #f87171;
+  --warn:     #fbbf24;
+  --r:        14px;
+  --t:        0.28s cubic-bezier(.4,0,.2,1);
+  --fd:       "Syne", sans-serif;
+  --fb:       "DM Sans", sans-serif;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  font-family: var(--fb);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 48px 20px 80px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Background glow orbs */
+body::before, body::after {
+  content: '';
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+body::before {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(56,189,248,0.07) 0%, transparent 65%);
+  top: -200px; left: -150px;
+}
+body::after {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(14,165,233,0.05) 0%, transparent 65%);
+  bottom: -100px; right: -100px;
+}
+
+/* ══ NAV STRIP ══ */
+.nav-strip {
+  position: relative; z-index: 2;
+  display: flex; align-items: center;
+  gap: 12px; margin-bottom: 44px;
+  font-family: var(--fd);
+}
+.nav-logo {
+  font-size: 28px; font-weight: 800;
+  color: #fff; letter-spacing: -1px;
+}
+.nav-logo span { color: var(--accent); }
+.nav-sep { color: var(--border); font-size: 22px; }
+.nav-page {
+  font-size: 14px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ══ CARD ══ */
+.card {
+  position: relative; z-index: 2;
+  width: 100%; max-width: 560px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 44px 44px 36px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+}
+.card::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(56,189,248,0.05) 0%, transparent 55%);
+  pointer-events: none;
+}
+
+/* Card header */
+.card-header {
+  display: flex; align-items: center;
+  gap: 16px; margin-bottom: 36px;
+}
+.card-icon {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--a2), var(--accent));
+  box-shadow: 0 6px 24px rgba(14,165,233,0.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0;
+}
+.card-title {
+  font-family: var(--fd); font-size: 22px;
+  font-weight: 800; color: #fff;
+  letter-spacing: -0.5px;
+}
+.card-subtitle { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+/* ══ FIELD ══ */
+.field { position: relative; margin-bottom: 22px; }
+.field label {
+  display: block; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px;
+  transition: color var(--t);
+}
+.field:focus-within label { color: var(--accent); }
+
+.field-icon-wrap {
+  position: relative;
+}
+.field-icon {
+  position: absolute; left: 14px;
+  top: 50%; transform: translateY(-50%);
+  font-size: 15px; pointer-events: none;
+  opacity: 0.35; transition: opacity var(--t);
+  z-index: 1;
+}
+.field:focus-within .field-icon { opacity: 1; }
+
+.field input, .field select {
+  width: 100%;
+  padding: 13px 16px 13px 42px;
+  background: rgba(255,255,255,0.04);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text);
+  font-size: 15px;
+  font-family: var(--fb);
+  outline: none;
+  transition: border-color var(--t), box-shadow var(--t), background var(--t);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.field input::placeholder { color: rgba(255,255,255,0.18); font-size: 14px; }
+.field select option { background: #0b1526; color: var(--text); }
+
+.field input:focus, .field select:focus {
+  border-color: var(--ba);
+  box-shadow: 0 0 0 3px rgba(56,189,248,0.1);
+  background: rgba(56,189,248,0.04);
+}
+.field input.is-err, .field select.is-err {
+  border-color: rgba(248,113,113,0.5) !important;
+  box-shadow: 0 0 0 3px rgba(248,113,113,0.08) !important;
+}
+.field input.is-ok, .field select.is-ok {
+  border-color: rgba(52,211,153,0.45);
+}
+
+/* Custom select arrow */
+.select-wrap::after {
+  content: '▾';
+  position: absolute; right: 14px;
+  top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+  font-size: 13px;
+}
+
+.err-msg {
+  font-size: 11px; color: var(--err);
+  margin-top: 5px; margin-left: 2px;
+  display: none;
+}
+.err-msg.show { display: block; }
+
+/* ══ ROW ══ */
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+/* ══ SUBMIT ══ */
+.submit-btn {
+  width: 100%; padding: 15px;
+  border-radius: var(--r); border: none;
+  background: linear-gradient(135deg, var(--a2), var(--accent));
+  color: #fff; font-weight: 700; font-size: 15px;
+  font-family: var(--fb); letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(14,165,233,0.4);
+  transition: transform var(--t), box-shadow var(--t), opacity var(--t);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 8px;
+}
+.submit-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 36px rgba(14,165,233,0.5);
+}
+.submit-btn:disabled { opacity: .55; cursor: not-allowed; }
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  display: none;
+}
+
+/* ══ RECORDS TABLE ══ */
+.records-section {
+  position: relative; z-index: 2;
+  width: 100%; max-width: 560px;
+  margin-top: 32px;
+  opacity: 0; transform: translateY(20px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+.records-section.show { opacity: 1; transform: translateY(0); }
+
+.records-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 16px;
+}
+.records-title {
+  font-family: var(--fd); font-size: 16px;
+  font-weight: 700; color: #fff;
+}
+.records-count {
+  font-size: 12px; font-weight: 600;
+  color: var(--accent); letter-spacing: 0.05em;
+  background: rgba(56,189,248,0.1);
+  padding: 4px 12px; border-radius: 99px;
+  border: 1px solid rgba(56,189,248,0.2);
+}
+
+.table-wrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
+}
+table {
+  width: 100%; border-collapse: collapse;
+  font-size: 13px;
+}
+thead th {
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.04);
+  color: var(--muted); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+tbody tr {
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: background var(--t);
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,0.03); }
+tbody td {
+  padding: 13px 16px; color: var(--text);
+  font-size: 13px;
+}
+
+/* Status badge */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+}
+.badge-paid {
+  background: rgba(52,211,153,0.1); color: var(--ok);
+  border: 1px solid rgba(52,211,153,0.25);
+}
+.badge-pending {
+  background: rgba(251,191,36,0.1); color: var(--warn);
+  border: 1px solid rgba(251,191,36,0.25);
+}
+
+/* Summary row */
+.summary-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px;
+  background: rgba(56,189,248,0.06);
+  border-top: 1px solid rgba(56,189,248,0.15);
+}
+.summary-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.summary-value { font-family: var(--fd); font-size: 20px; font-weight: 800; color: var(--accent); }
+
+/* ══ TOAST ══ */
+.toast {
+  position: fixed; top: 24px; right: 24px;
+  padding: 14px 20px; border-radius: 14px;
+  font-family: var(--fb); font-weight: 600; font-size: 14px; color: #fff;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45); z-index: 9999;
+  opacity: 0; transform: translateY(-14px);
+  transition: opacity .35s, transform .35s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { background: linear-gradient(135deg,#065f46,#047857); }
+.toast.error   { background: linear-gradient(135deg,#7f1d1d,#991b1b); }
+
+/* ══ KEYFRAMES ══ */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rowIn {
+  from { opacity:0; transform: translateX(-12px); }
+  to   { opacity:1; transform: translateX(0); }
+}
+
+/* ══ RESPONSIVE ══ */
+@media (max-width: 540px) {
+  .card { padding: 32px 24px 28px; }
+  .row { grid-template-columns: 1fr; gap: 0; }
+  table { font-size: 12px; }
+  thead th, tbody td { padding: 10px 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<div class="nav-strip">
+  <div class="nav-logo">Finzo<span>.</span></div>
+  <div class="nav-sep">/</div>
+  <div class="nav-page">Tax Records</div>
+</div>
+
+<!-- Form Card -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-icon">🧾</div>
+    <div>
+      <div class="card-title">Tax Record Entry</div>
+      <div class="card-subtitle">File and track your tax records securely</div>
+    </div>
+  </div>
+
+  <form id="taxForm" novalidate>
+
+    <!-- PAN -->
+    <div class="field">
+      <label for="pan">PAN Number</label>
+      <div class="field-icon-wrap">
+        <span class="field-icon">🪪</span>
+        <input type="text" id="pan" maxlength="10" placeholder="ABCDE1234F" autocomplete="off">
+      </div>
+      <div class="err-msg" id="err-pan">Invalid PAN format — should be like ABCDE1234F</div>
+    </div>
+
+    <!-- Year + Amount row -->
+    <div class="row">
+      <div class="field">
+        <label for="year">Financial Year</label>
+        <div class="field-icon-wrap">
+          <span class="field-icon">📅</span>
+          <input type="text" id="year" placeholder="2024-2025">
+        </div>
+        <div class="err-msg" id="err-year">Format: YYYY-YYYY</div>
+      </div>
+
+      <div class="field">
+        <label for="amount">Tax Amount (₹)</label>
+        <div class="field-icon-wrap">
+          <span class="field-icon">₹</span>
+          <input type="number" id="amount" min="1" placeholder="e.g. 50000">
+        </div>
+        <div class="err-msg" id="err-amount">Must be greater than 0</div>
+      </div>
+    </div>
+
+    <!-- Type + Status row -->
+    <div class="row">
+      <div class="field">
+        <label for="type">Tax Type</label>
+        <div class="field-icon-wrap select-wrap">
+          <span class="field-icon">📂</span>
+          <select id="type">
+            <option value="">Select Type</option>
+            <option value="Income Tax">Income Tax</option>
+            <option value="Property Tax">Property Tax</option>
+            <option value="GST">GST</option>
+            <option value="Capital Gains">Capital Gains</option>
+            <option value="TDS">TDS</option>
+          </select>
+        </div>
+        <div class="err-msg" id="err-type">Please select a tax type</div>
+      </div>
+
+      <div class="field">
+        <label for="status">Payment Status</label>
+        <div class="field-icon-wrap select-wrap">
+          <span class="field-icon">💳</span>
+          <select id="status">
+            <option value="">Select Status</option>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+          </select>
+        </div>
+        <div class="err-msg" id="err-status">Please select payment status</div>
+      </div>
+    </div>
+
+    <!-- Notes (optional) -->
+    <div class="field">
+      <label for="notes">Notes <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+      <div class="field-icon-wrap">
+        <span class="field-icon">📝</span>
+        <input type="text" id="notes" placeholder="e.g. ITR filed via CA, Section 80C deductions applied">
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submitBtn">
+      <span id="btnText">Submit Tax Record →</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+
+  </form>
+</div>
+
+<!-- Records Section -->
+<div class="records-section" id="recordsSection">
+  <div class="records-header">
+    <div class="records-title">Submitted Records</div>
+    <div class="records-count" id="recordCount">0 records</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>PAN</th>
+          <th>Year</th>
+          <th>Amount</th>
+          <th>Type</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="summary-row">
+      <div class="summary-label">Total Tax Amount</div>
+      <div class="summary-value" id="totalVal">₹0.00</div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toastIcon"></span>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+/* ── Toast ── */
+function toast(msg, type = "success") {
+  const el = document.getElementById("toast");
+  document.getElementById("toastIcon").textContent = type === "success" ? "✅" : "⚠️";
+  document.getElementById("toastMsg").textContent  = msg;
+  el.className = `toast ${type} show`;
+  setTimeout(() => el.classList.remove("show"), 3400);
+}
+
+/* ── Field helpers ── */
+function setOk(id)  { const el = document.getElementById(id); el.classList.add("is-ok"); el.classList.remove("is-err"); }
+function setErr(id) { const el = document.getElementById(id); el.classList.add("is-err"); el.classList.remove("is-ok"); }
+function clr(id)    { const el = document.getElementById(id); el.classList.remove("is-ok","is-err"); }
+function showErr(id){ document.getElementById("err-" + id).classList.add("show"); }
+function hideErr(id){ document.getElementById("err-" + id).classList.remove("show"); }
+
+/* ── Live PAN format ── */
+document.getElementById("pan").addEventListener("input", function() {
+  this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const ok = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(this.value);
+  if (this.value.length === 10) { ok ? (setOk("pan"), hideErr("pan")) : (setErr("pan"), showErr("pan")); }
+  else clr("pan");
+});
+
+/* ── Records store ── */
+let records = [];
+
+/* ── Submit ── */
+document.getElementById("taxForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+
+  const pan    = document.getElementById("pan");
+  const year   = document.getElementById("year");
+  const amount = document.getElementById("amount");
+  const type   = document.getElementById("type");
+  const status = document.getElementById("status");
+  const notes  = document.getElementById("notes");
+
+  // Reset all
+  ["pan","year","amount","type","status"].forEach(f => { clr(f); hideErr(f); });
+
+  let valid = true;
+  const checks = [
+    { el: pan,    reg: /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, transform: v => v.toUpperCase(), id: "pan" },
+    { el: year,   reg: /^[0-9]{4}-[0-9]{4}$/,         transform: v => v,              id: "year" },
+  ];
+
+  checks.forEach(c => {
+    const val = c.transform(c.el.value.trim());
+    if (!c.reg.test(val)) { setErr(c.id); showErr(c.id); valid = false; }
+    else setOk(c.id);
+  });
+
+  if (!amount.value || Number(amount.value) <= 0) {
+    setErr("amount"); showErr("amount"); valid = false;
+  } else setOk("amount");
+
+  if (!type.value) { setErr("type"); showErr("type"); valid = false; }
+  else setOk("type");
+
+  if (!status.value) { setErr("status"); showErr("status"); valid = false; }
+  else setOk("status");
+
+  if (!valid) { toast("Please fix the highlighted fields.", "error"); return; }
+
+  // Loading state
+  const btn  = document.getElementById("submitBtn");
+  const text = document.getElementById("btnText");
+  const spin = document.getElementById("spinner");
+  btn.disabled = true;
+  text.textContent = "Saving…";
+  spin.style.display = "block";
+
+  setTimeout(() => {
+    btn.disabled = false;
+    text.textContent = "Submit Tax Record →";
+    spin.style.display = "none";
+
+    records.push({
+      pan: pan.value.toUpperCase(),
+      year: year.value.trim(),
+      amount: Number(amount.value),
+      type: type.value,
+      status: status.value,
+      notes: notes.value.trim(),
+    });
+
+    renderTable();
+    this.reset();
+    ["pan","year","amount","type","status"].forEach(f => clr(f));
+    toast("Tax record saved successfully! ✅");
+  }, 1200);
+});
+
+/* ── Render table ── */
+function renderTable() {
+  const tbody  = document.getElementById("tableBody");
+  const latest = records[records.length - 1];
+  const idx    = records.length;
+
+  // Animate in new row
+  const tr = document.createElement("tr");
+  tr.style.animation = "rowIn .4s ease both";
+  tr.innerHTML = `
+    <td style="color:var(--muted);font-weight:600">${idx}</td>
+    <td style="font-family:var(--fd);font-weight:700;color:var(--accent);letter-spacing:.04em">${latest.pan}</td>
+    <td>${latest.year}</td>
+    <td style="font-weight:600">₹${latest.amount.toLocaleString("en-IN")}</td>
+    <td><span style="color:#94a3b8">${latest.type}</span></td>
+    <td>
+      <span class="badge ${latest.status === 'Paid' ? 'badge-paid' : 'badge-pending'}">
+        ${latest.status === 'Paid' ? '✓' : '⏳'} ${latest.status}
+      </span>
+    </td>
+  `;
+  tbody.appendChild(tr);
+
+  // Update total
+  const total = records.reduce((a, r) => a + r.amount, 0);
+  document.getElementById("totalVal").textContent = "₹" + total.toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  document.getElementById("recordCount").textContent = `${records.length} record${records.length > 1 ? "s" : ""}`;
+
+  // Show section
+  document.getElementById("recordsSection").classList.add("show");
+}
+</script>
+
+</body>
+</html>
